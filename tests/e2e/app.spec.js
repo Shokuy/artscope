@@ -16,8 +16,12 @@ test.beforeEach(async ({ page }) => {
 // so a screenshot shows what the user sees once the page has loaded.
 async function waitForResults(page) {
   await expect(page.locator('#results-info')).toContainText('Найдено');
+  // A lazy picture below the screen may never load, so each wait is capped at 5 s.
   await page.locator('#results .card-open img').evaluateAll((imgs) => Promise.all(
-    imgs.slice(0, 8).map((img) => img.decode().catch(() => {})),
+    imgs.slice(0, 8).map((img) => Promise.race([
+      img.decode().catch(() => {}),
+      new Promise((resolve) => { setTimeout(resolve, 5000); }),
+    ])),
   ));
 }
 
@@ -77,6 +81,7 @@ test('T2. Некорректный ввод: понятные сообщения
   await page.screenshot({ path: `${SHOTS}/05_invalid_search.png` });
 
   await page.fill('#year-from', 'abc');
+  await expect(page.locator('#year-from')).toHaveValue('abc');
   await page.press('#year-from', 'Enter');
   await expect(page.locator('#years-error')).toContainText('целым числом');
   expect(requests).toHaveLength(0);
