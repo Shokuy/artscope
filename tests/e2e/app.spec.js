@@ -22,11 +22,12 @@ test('T1. Штатная работа: поиск, карточка, добав�
   await expect(page.locator('#results .card').first()).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/01_start.png` });
 
-  await searchFor(page, 'Monet');
+  // "landscape" has hundreds of paintings, so page 2 always exists.
+  await searchFor(page, 'landscape');
   await expect(page.locator('#results-info')).toContainText('Найдено');
   await expect(page.locator('#results .card')).toHaveCount(12);
   await page.locator('#results img').first().evaluate((img) => img.decode().catch(() => {}));
-  await page.screenshot({ path: `${SHOTS}/02_search_monet.png` });
+  await page.screenshot({ path: `${SHOTS}/02_search.png` });
 
   await page.selectOption('#type', 'Painting');
   await expect(page.locator('#results .card').first()).toBeVisible();
