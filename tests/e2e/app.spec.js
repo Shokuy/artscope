@@ -3,7 +3,8 @@
 import { test, expect } from '@playwright/test';
 import { mockApi } from './mock.js';
 
-const SHOTS = 'docs/screenshots';
+// Offline runs keep their pictures out of docs/: only real-API screenshots go in the report.
+const SHOTS = process.env.MOCK_API === '1' ? 'test-results/mock-screenshots' : 'docs/screenshots';
 const API = 'https://openaccess-api.clevelandart.org/**';
 const isSearch = (request) => request.url().includes('/api/artworks/?');
 
