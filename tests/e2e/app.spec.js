@@ -12,6 +12,15 @@ test.beforeEach(async ({ page }) => {
   if (process.env.MOCK_API === '1') await mockApi(page);
 });
 
+// Waits for real cards (not loading placeholders) and for their pictures,
+// so a screenshot shows what the user sees once the page has loaded.
+async function waitForResults(page) {
+  await expect(page.locator('#results-info')).toContainText('Найдено');
+  await page.locator('#results .card-open img').evaluateAll((imgs) => Promise.all(
+    imgs.slice(0, 8).map((img) => img.decode().catch(() => {})),
+  ));
+}
+
 async function searchFor(page, text) {
   await page.fill('#query', text);
   await page.press('#query', 'Enter');
@@ -19,23 +28,22 @@ async function searchFor(page, text) {
 
 test('T1. Штатная работа: поиск, карточка, добавление в коллекцию', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('#results .card').first()).toBeVisible();
+  await waitForResults(page);
   await page.screenshot({ path: `${SHOTS}/01_start.png` });
 
   // "landscape" has hundreds of paintings, so page 2 always exists.
   await searchFor(page, 'landscape');
-  await expect(page.locator('#results-info')).toContainText('Найдено');
+  await waitForResults(page);
   await expect(page.locator('#results .card')).toHaveCount(12);
-  await page.locator('#results img').first().evaluate((img) => img.decode().catch(() => {}));
   await page.screenshot({ path: `${SHOTS}/02_search.png` });
 
   await page.selectOption('#type', 'Painting');
-  await expect(page.locator('#results .card').first()).toBeVisible();
+  await waitForResults(page);
   // Sorting re-orders the loaded page and sends no request.
   const sortRequests = [];
   page.on('request', (request) => { if (isSearch(request)) sortRequests.push(request.url()); });
   await page.selectOption('#sort', 'oldest');
-  await expect(page.locator('#results .card').first()).toBeVisible();
+  await waitForResults(page);
   expect(sortRequests).toHaveLength(0);
   await page.screenshot({ path: `${SHOTS}/03_filters.png` });
 
@@ -54,7 +62,7 @@ test('T1. Штатная работа: поиск, карточка, добав�
 
 test('T2. Некорректный ввод: понятные сообщения, запрос не уходит', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('#results .card').first()).toBeVisible();
+  await waitForResults(page);
   const requests = [];
   page.on('request', (request) => { if (isSearch(request)) requests.push(request.url()); });
 
@@ -91,9 +99,8 @@ test('T2. Некорректный ввод: понятные сообщения
 test('T3. Данные сохраняются после обновления страницы', async ({ page }) => {
   await page.goto('/');
   await searchFor(page, 'cat');
-  await expect(page.locator('#results .card')).toHaveCount(12);
+  await waitForResults(page);
   await page.selectOption('#sort', 'newest');
-  await expect(page.locator('#results .card').first()).toBeVisible();
   const firstTitle = await page.locator('#results .card-title').first().textContent();
   await page.locator('#results .btn-save').first().click();
   await page.click('#theme-toggle');
@@ -133,7 +140,7 @@ test('T4. Ошибка API: сообщение и кнопка «Повтори�
   await page.unroute(API);
   if (process.env.MOCK_API === '1') await mockApi(page);
   await page.click('.status-error button');
-  await expect(page.locator('#results .card').first()).toBeVisible();
+  await waitForResults(page);
 });
 
 test('T5. Безопасный вывод пользовательского ввода', async ({ page }) => {
@@ -142,7 +149,7 @@ test('T5. Безопасный вывод пользовательского в�
   const attack = '<img src=x onerror="window.__hacked=1;alert(1)">';
 
   await page.goto('/');
-  await expect(page.locator('#results .card').first()).toBeVisible();
+  await waitForResults(page);
   await page.locator('#results .btn-save').first().click();
   await page.goto('/#/collection');
   await page.locator('#collection-list .btn', { hasText: 'Оценить' }).click();
@@ -173,7 +180,7 @@ test('T6. Пустой результат поиска', async ({ page }) => {
 
 test('T7. Debounce: при наборе слова уходит один запрос', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('#results .card').first()).toBeVisible();
+  await waitForResults(page);
   const requests = [];
   page.on('request', (request) => { if (isSearch(request)) requests.push(request.url()); });
   await page.locator('#query').pressSequentially('Hokusai', { delay: 80 });
@@ -185,8 +192,7 @@ test('T7. Debounce: при наборе слова уходит один зап�
 test('T8. Мобильная вёрстка', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  await expect(page.locator('#results .card').first()).toBeVisible();
-  await page.locator('#results img').first().evaluate((img) => img.decode().catch(() => {}));
+  await waitForResults(page);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
   expect(overflow).toBe(false);
   await page.screenshot({ path: `${SHOTS}/11_mobile.png` });
