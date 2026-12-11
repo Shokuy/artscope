@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { createItem, addItem, removeItem, updateItem, hasItem, filterCollection } from '../../src/collection.js';
 import { loadCollection, saveCollection, loadSettings, KEYS } from '../../src/storage.js';
 
-const art = (id, title, artist) => createItem({ id, title, artist_title: artist, image_id: 'img' }, 'https://i');
+const art = (id, title, artist) => createItem({ id, title, artist, date: '1900', image: 'https://i/1.jpg' });
 
 describe('collection', () => {
   it('does not add the same artwork twice', () => {

@@ -1,21 +1,15 @@
-// Everything that talks to the Art Institute of Chicago API.
+// Everything that talks to the Cleveland Museum of Art Open Access API.
 // The API is public and needs no key, so there is no secret in the client code.
-// Docs: https://api.artic.edu/docs
+// Docs: https://openaccess-api.clevelandart.org
 
-export const API_BASE = 'https://api.artic.edu/api/v1';
+export const API_BASE = 'https://openaccess-api.clevelandart.org/api';
 export const PAGE_SIZE = 12;
-// The API cannot page past 10 000 results, so neither can we.
-const MAX_RESULTS = 10000;
-const DEFAULT_IIIF = 'https://www.artic.edu/iiif/2';
+// We let the user page through at most this many results (about 83 pages).
+const MAX_RESULTS = 1000;
 
-const LIST_FIELDS = [
-  'id', 'title', 'artist_title', 'date_display', 'image_id',
-  'artwork_type_title', 'is_public_domain', 'thumbnail',
-];
-const DETAIL_FIELDS = [
-  ...LIST_FIELDS, 'artist_display', 'place_of_origin', 'medium_display',
-  'dimensions', 'department_title', 'credit_line', 'description',
-];
+// Only the fields the app shows: smaller answers, faster pages.
+const LIST_FIELDS = 'id,title,creation_date,creation_date_earliest,creation_date_latest,creators,type,images,share_license_status';
+const DETAIL_FIELDS = `${LIST_FIELDS},technique,measurements,department,culture,description,did_you_know,url`;
 
 /** An error with a message that can be shown to the user as it is. */
 export class ApiError extends Error {
@@ -32,39 +26,54 @@ const cache = new Map();
 const CACHE_LIMIT = 50;
 
 /**
- * Turns the form's filters into the API's search request (Elasticsearch syntax).
- * A pure function: easy to test and to show in DevTools.
+ * Turns the form's filters into the API's query parameters.
+ * A pure function: easy to test and to show in DevTools (Network tab).
  */
 export function buildSearchParams({ query = '', type = '', yearFrom = null, yearTo = null,
-  publicDomain = false, sort = 'relevance', page = 1 }) {
-  const filters = [{ exists: { field: 'image_id' } }]; // only works with a picture
-  if (type) filters.push({ match_phrase: { artwork_type_title: type } });
-  if (publicDomain) filters.push({ term: { is_public_domain: true } });
-  if (yearFrom !== null) filters.push({ range: { date_start: { gte: yearFrom } } });
-  if (yearTo !== null) filters.push({ range: { date_end: { lte: yearTo } } });
-
-  const params = {
-    query: { bool: { filter: filters } },
+  publicDomain = false, page = 1 }) {
+  const params = new URLSearchParams({
+    has_image: '1', // only works with a picture
+    limit: String(PAGE_SIZE),
+    skip: String((page - 1) * PAGE_SIZE),
     fields: LIST_FIELDS,
-    limit: PAGE_SIZE,
-    page,
-  };
-  if (query) params.q = query;
-  if (sort === 'newest') params.sort = [{ date_end: 'desc' }];
-  if (sort === 'oldest') params.sort = [{ date_start: 'asc' }];
+  });
+  if (query) params.set('q', query);
+  if (type) params.set('type', type);
+  if (publicDomain) params.set('cc0', '1');
+  if (yearFrom !== null) params.set('created_after', String(yearFrom));
+  if (yearTo !== null) params.set('created_before', String(yearTo));
   return params;
 }
 
-/** The search URL: the whole request goes as JSON in one `params` parameter. */
 export function buildSearchUrl(filters) {
-  const json = JSON.stringify(buildSearchParams(filters));
-  return `${API_BASE}/artworks/search?params=${encodeURIComponent(json)}`;
+  return `${API_BASE}/artworks/?${buildSearchParams(filters)}`;
 }
 
-/** Address of a picture in the size we need (IIIF image server). */
-export function imageUrl(iiifUrl, imageId, width = 400) {
-  if (!imageId) return '';
-  return `${iiifUrl || DEFAULT_IIIF}/${imageId}/full/${width},/0/default.jpg`;
+/**
+ * The API's record turned into the shape the app uses.
+ * If the museum renames a field, only this function changes.
+ */
+export function normalizeArtwork(raw) {
+  const creators = Array.isArray(raw.creators) ? raw.creators : [];
+  const culture = Array.isArray(raw.culture) ? raw.culture.join(', ') : raw.culture;
+  return {
+    id: raw.id,
+    title: raw.title || 'Без названия',
+    artist: creators.map((creator) => creator.description).filter(Boolean).join('; ') || 'Автор неизвестен',
+    date: raw.creation_date || '',
+    yearStart: Number.isFinite(raw.creation_date_earliest) ? raw.creation_date_earliest : null,
+    yearEnd: Number.isFinite(raw.creation_date_latest) ? raw.creation_date_latest : null,
+    type: raw.type || '',
+    image: raw.images?.web?.url || '',
+    isPublicDomain: raw.share_license_status === 'CC0',
+    technique: raw.technique || '',
+    dimensions: typeof raw.measurements === 'string' ? raw.measurements : '',
+    department: raw.department || '',
+    culture: culture || '',
+    description: raw.description || '', // may contain HTML: ui.js shows only its text
+    funFact: raw.did_you_know || '',
+    url: raw.url || '',
+  };
 }
 
 /** fetch + JSON + readable errors + cache. `signal` cancels an outdated request. */
@@ -102,20 +111,21 @@ async function getJson(url, signal) {
 /** Search: returns the page of artworks and how many there are in total. */
 export async function searchArtworks(filters, signal) {
   const data = await getJson(buildSearchUrl(filters), signal);
-  const total = Math.min(data.pagination?.total ?? 0, MAX_RESULTS);
+  const total = Math.min(data.info?.total ?? 0, MAX_RESULTS);
+  const items = Array.isArray(data.data) ? data.data.map(normalizeArtwork) : [];
   return {
-    items: Array.isArray(data.data) ? data.data : [],
-    total,
+    items,
+    total: data.info?.total ?? 0,
     totalPages: Math.max(1, Math.ceil(total / PAGE_SIZE)),
-    iiifUrl: data.config?.iiif_url || DEFAULT_IIIF,
   };
 }
 
 /** One artwork with all its details, for the details window. */
 export async function getArtwork(id, signal) {
-  const url = `${API_BASE}/artworks/${encodeURIComponent(id)}?fields=${DETAIL_FIELDS.join(',')}`;
+  const url = `${API_BASE}/artworks/${encodeURIComponent(id)}?fields=${DETAIL_FIELDS}`;
   const data = await getJson(url, signal);
-  return { artwork: data.data, iiifUrl: data.config?.iiif_url || DEFAULT_IIIF };
+  if (!data.data) throw new ApiError('Произведение не найдено.', 404);
+  return normalizeArtwork(data.data);
 }
 
 /** For tests only. */

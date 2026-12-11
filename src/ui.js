@@ -2,7 +2,6 @@
 // or setAttribute, never through innerHTML, so nothing the user types
 // or the API returns can turn into HTML or a script.
 
-import { imageUrl } from './api.js';
 import { htmlToText } from './utils.js';
 
 /**
@@ -61,20 +60,20 @@ function saveButton(id, saved, onToggleSave) {
   return button;
 }
 
-/** One card in the search results. */
-function artworkCard(artwork, { iiifUrl, isSaved, onOpen, onToggleSave }) {
+/** One card in the search results. `artwork` is already normalized by api.js. */
+function artworkCard(artwork, { isSaved, onOpen, onToggleSave }) {
   const open = el('button', { className: 'card-open', attrs: { type: 'button', 'aria-label': `Подробнее: ${artwork.title}` } }, [
-    picture(imageUrl(iiifUrl, artwork.image_id, 400), artwork.thumbnail?.alt_text),
+    picture(artwork.image, artwork.title),
   ]);
   open.addEventListener('click', () => onOpen(artwork.id));
 
   return el('article', { className: 'card' }, [
     open,
     el('div', { className: 'card-body' }, [
-      el('h3', { className: 'card-title', text: artwork.title || 'Без названия' }),
-      el('p', { className: 'card-meta', text: artwork.artist_title || 'Автор неизвестен' }),
-      el('p', { className: 'card-meta muted', text: [artwork.date_display, artwork.artwork_type_title].filter(Boolean).join(' · ') }),
-      saveButton(artwork.id, isSaved(artwork.id), () => onToggleSave(artwork, iiifUrl)),
+      el('h3', { className: 'card-title', text: artwork.title }),
+      el('p', { className: 'card-meta', text: artwork.artist }),
+      el('p', { className: 'card-meta muted', text: [artwork.date, artwork.type].filter(Boolean).join(' · ') }),
+      saveButton(artwork.id, isSaved(artwork.id), () => onToggleSave(artwork)),
     ]),
   ]);
 }
@@ -98,36 +97,38 @@ export function renderPagination(container, page, totalPages, onChange) {
 }
 
 /** The details window's content. */
-export function renderDetails(container, artwork, iiifUrl, { isSaved, onToggleSave }) {
+export function renderDetails(container, artwork, { isSaved, onToggleSave }) {
   const rows = [
-    ['Автор', artwork.artist_display],
-    ['Дата', artwork.date_display],
-    ['Тип', artwork.artwork_type_title],
-    ['Место создания', artwork.place_of_origin],
-    ['Техника', artwork.medium_display],
+    ['Автор', artwork.artist],
+    ['Дата', artwork.date],
+    ['Тип', artwork.type],
+    ['Культура', artwork.culture],
+    ['Техника', artwork.technique],
     ['Размеры', artwork.dimensions],
-    ['Отдел музея', artwork.department_title],
-    ['Права', artwork.is_public_domain ? 'Общественное достояние' : 'Защищено авторским правом'],
+    ['Отдел музея', artwork.department],
+    ['Права', artwork.isPublicDomain ? 'Общественное достояние (CC0)' : 'Защищено авторским правом'],
   ].filter(([, value]) => value);
 
   const list = el('dl', { className: 'details-list' });
   for (const [term, value] of rows) list.append(el('dt', { text: term }), el('dd', { text: value }));
 
-  // The API sends the description as HTML: we keep only its text.
+  // The API may send the description as HTML: we keep only its text.
   const description = htmlToText(artwork.description);
-  const link = el('a', {
+  const funFact = htmlToText(artwork.funFact);
+  const link = artwork.url ? el('a', {
     text: 'Страница на сайте музея',
-    attrs: { href: `https://www.artic.edu/artworks/${artwork.id}`, target: '_blank', rel: 'noopener noreferrer' },
-  });
+    attrs: { href: artwork.url, target: '_blank', rel: 'noopener noreferrer' },
+  }) : null;
 
   container.replaceChildren(
-    picture(imageUrl(iiifUrl, artwork.image_id, 843), artwork.thumbnail?.alt_text),
+    picture(artwork.image, artwork.title),
     el('div', { className: 'details-text' }, [
-      el('h2', { attrs: { id: 'details-title' }, text: artwork.title || 'Без названия' }),
+      el('h2', { attrs: { id: 'details-title' }, text: artwork.title }),
       list,
       description ? el('p', { className: 'details-description', text: description }) : null,
+      funFact ? el('p', { className: 'details-description muted', text: `Интересно: ${funFact}` }) : null,
       el('div', { className: 'details-actions' }, [
-        saveButton(artwork.id, isSaved(artwork.id), () => onToggleSave(artwork, iiifUrl)),
+        saveButton(artwork.id, isSaved(artwork.id), () => onToggleSave(artwork)),
         link,
       ]),
     ]),

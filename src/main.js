@@ -6,8 +6,8 @@ import './styles.css';
 import { searchArtworks, getArtwork, ApiError } from './api.js';
 import { loadCollection, saveCollection, loadSettings, saveSettings, KEYS, DEFAULT_SETTINGS } from './storage.js';
 import { createItem, hasItem, addItem, removeItem, updateItem, filterCollection } from './collection.js';
-import { validateQuery, validateYears, validateNote } from './validation.js';
-import { debounce, formatNumber, plural } from './utils.js';
+import { validateQuery, validateYears, validateNote, LIMITS } from './validation.js';
+import { debounce, formatNumber, plural, sortArtworks } from './utils.js';
 import {
   renderStatus, renderResults, renderPagination, renderDetails, renderCollection,
   setSaveButton, setFieldError, showToast,
@@ -21,6 +21,7 @@ const state = {
   collection: loadCollection(),
   page: 1,
   lastRequestKey: '', // the last request sent, to never send the same one twice
+  lastResult: null, // the page of results on screen, to re-sort it without a request
   controller: null, // AbortController of the request in flight
   editingId: null, // the artwork whose note is being edited
 };
@@ -114,18 +115,39 @@ function validateForm() {
   };
 }
 
+/** Draws the page of results on screen, sorted as the form says. */
+function drawResults() {
+  const { items, totalPages } = state.lastResult;
+  renderResults(dom.results, sortArtworks(items, dom.sort.value), {
+    isSaved: (id) => hasItem(state.collection, id),
+    onOpen: openDetails,
+    onToggleSave: toggleSave,
+  });
+  renderPagination(dom.pagination, state.page, totalPages, (next) => {
+    runSearch(next);
+    dom.viewSearch.scrollIntoView({ behavior: 'smooth' });
+  });
+}
+
 async function runSearch(page = 1) {
   const filters = validateForm();
   if (!filters) return; // the errors are already on the screen
 
-  const request = { ...filters, page };
-  const key = JSON.stringify(request);
-  if (key === state.lastRequestKey) return; // the same request is already shown
-  state.lastRequestKey = key;
-  state.page = page;
-
   state.settings.filters = readRawForm();
   persistSettings();
+
+  // Sorting happens on the client, so it is not part of the request.
+  const { sort, ...requestFilters } = filters;
+  const request = { ...requestFilters, page };
+  const key = JSON.stringify(request);
+  if (key === state.lastRequestKey) {
+    // The same request is already on screen: at most re-sort it, no new request.
+    if (state.lastResult) drawResults();
+    return;
+  }
+  state.lastRequestKey = key;
+  state.lastResult = null;
+  state.page = page;
 
   // A newer request makes the previous one useless: cancel it.
   state.controller?.abort();
@@ -146,16 +168,8 @@ async function runSearch(page = 1) {
       return;
     }
     dom.resultsInfo.textContent = `Найдено ${formatNumber(result.total)} ${plural(result.total, ['работа', 'работы', 'работ'])}`;
-    renderResults(dom.results, result.items, {
-      iiifUrl: result.iiifUrl,
-      isSaved: (id) => hasItem(state.collection, id),
-      onOpen: openDetails,
-      onToggleSave: toggleSave,
-    });
-    renderPagination(dom.pagination, page, result.totalPages, (next) => {
-      runSearch(next);
-      dom.viewSearch.scrollIntoView({ behavior: 'smooth' });
-    });
+    state.lastResult = result;
+    drawResults();
   } catch (error) {
     if (error.name === 'AbortError') return; // replaced by a newer search
     state.lastRequestKey = ''; // let "Повторить" send the same request again
@@ -189,12 +203,12 @@ function refreshCollectionViews() {
   if (!dom.viewCollection.hidden) drawCollection();
 }
 
-function toggleSave(artwork, iiifUrl) {
+function toggleSave(artwork) {
   if (hasItem(state.collection, artwork.id)) {
     commitCollection(removeItem(state.collection, artwork.id));
     showToast(dom.toast, 'Удалено из коллекции');
   } else {
-    commitCollection(addItem(state.collection, createItem(artwork, iiifUrl)));
+    commitCollection(addItem(state.collection, createItem(artwork)));
     showToast(dom.toast, 'Добавлено в коллекцию');
   }
 }
@@ -228,7 +242,7 @@ function drawCollection() {
 
 // ---------- Note form ----------
 function updateNoteCounter() {
-  dom.noteCounter.textContent = `${dom.note.value.trim().length} / 300`;
+  dom.noteCounter.textContent = `${dom.note.value.trim().length} / ${LIMITS.noteMax}`;
 }
 
 function openNoteForm(id) {
@@ -265,8 +279,8 @@ async function openDetails(id) {
   renderStatus(dom.detailsBody, { type: 'loading' });
   if (!dom.detailsDialog.open) dom.detailsDialog.showModal();
   try {
-    const { artwork, iiifUrl } = await getArtwork(id, detailsController.signal);
-    renderDetails(dom.detailsBody, artwork, iiifUrl, {
+    const artwork = await getArtwork(id, detailsController.signal);
+    renderDetails(dom.detailsBody, artwork, {
       isSaved: (artworkId) => hasItem(state.collection, artworkId),
       onToggleSave: toggleSave,
     });

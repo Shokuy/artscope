@@ -10,15 +10,17 @@ function artwork(id) {
   return {
     id,
     title: `${TITLES[id % TITLES.length]} (mock ${id})`,
-    artist_title: 'Mock Artist',
-    artist_display: 'Mock Artist\nFrench, 1840-1926',
-    date_display: String(1850 + (id % 60)),
-    image_id: `mock-${id}`,
-    artwork_type_title: 'Painting',
-    is_public_domain: true,
-    thumbnail: { alt_text: 'Mock picture' },
-    medium_display: 'Oil on canvas',
+    creation_date: String(1850 + ((id * 7) % 60)),
+    creation_date_earliest: 1850 + ((id * 7) % 60),
+    creation_date_latest: 1850 + ((id * 7) % 60),
+    creators: [{ description: 'Mock Artist (French, 1840-1926)' }],
+    type: 'Painting',
+    images: { web: { url: `https://openaccess-cdn.clevelandart.org/mock-${id}.jpg` } },
+    share_license_status: 'CC0',
+    technique: 'oil on canvas',
+    culture: ['France'],
     description: '<p>Mock <em>description</em> with <strong>HTML</strong>.</p>',
+    url: 'https://clevelandart.org/art/mock',
   };
 }
 
@@ -27,19 +29,17 @@ const PIXEL = Buffer.from(
 );
 
 export async function mockApi(page) {
-  await page.route('https://www.artic.edu/iiif/**', (route) => route.fulfill({ body: PIXEL, contentType: 'image/svg+xml' }));
-  await page.route('https://api.artic.edu/**', (route) => {
+  await page.route('https://openaccess-cdn.clevelandart.org/**', (route) => route.fulfill({ body: PIXEL, contentType: 'image/svg+xml' }));
+  await page.route('https://openaccess-api.clevelandart.org/**', (route) => {
     const url = new URL(route.request().url());
-    const config = { iiif_url: 'https://www.artic.edu/iiif/2' };
-    if (url.pathname.endsWith('/artworks/search')) {
-      const params = JSON.parse(url.searchParams.get('params'));
-      const empty = (params.q || '').length > 8 && !/\s/.test(params.q) && /^[qwxz]+$/.test(params.q);
-      const total = empty ? 0 : 120;
-      const start = (params.page - 1) * 12;
-      const data = empty ? [] : Array.from({ length: 12 }, (_, i) => artwork(start + i + 1));
-      return route.fulfill({ json: { pagination: { total }, data, config } });
+    if (url.pathname.endsWith('/artworks/')) {
+      const q = url.searchParams.get('q') || '';
+      const empty = /^[qwxz]{8,}$/.test(q);
+      const skip = Number(url.searchParams.get('skip'));
+      const data = empty ? [] : Array.from({ length: 12 }, (_, i) => artwork(skip + i + 1));
+      return route.fulfill({ json: { info: { total: empty ? 0 : 120 }, data } });
     }
     const id = Number(url.pathname.split('/').pop());
-    return route.fulfill({ json: { data: artwork(id), config } });
+    return route.fulfill({ json: { data: artwork(id) } });
   });
 }

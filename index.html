@@ -6,7 +6,7 @@
     <meta name="description" content="ArtScope: поиск произведений искусства и личная коллекция" />
     <!-- Only our own scripts, styles and the museum's API and pictures are allowed. -->
     <meta http-equiv="Content-Security-Policy"
-      content="default-src 'self'; img-src 'self' data: https://www.artic.edu https://lakeimagesweb.artic.edu; connect-src 'self' https://api.artic.edu ws:; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+      content="default-src 'self'; img-src 'self' data: https://openaccess-cdn.clevelandart.org; connect-src 'self' https://openaccess-api.clevelandart.org ws:; style-src 'self' 'unsafe-inline'; script-src 'self'" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <title>ArtScope — галерея и коллекция</title>
   </head>
@@ -22,7 +22,7 @@
 
     <main class="container">
       <section id="view-search" aria-labelledby="search-heading">
-        <h1 id="search-heading">Поиск по коллекции Art Institute of Chicago</h1>
+        <h1 id="search-heading">Поиск по коллекции Кливлендского музея искусств</h1>
         <form id="search-form" class="filters" novalidate>
           <div class="field field-wide">
             <label for="query">Название, автор или тема</label>
@@ -35,9 +35,10 @@
               <option value="">Все типы</option>
               <option value="Painting">Живопись</option>
               <option value="Print">Гравюра</option>
-              <option value="Drawing and Watercolor">Рисунок и акварель</option>
+              <option value="Drawing">Рисунок</option>
               <option value="Photograph">Фотография</option>
               <option value="Sculpture">Скульптура</option>
+              <option value="Ceramic">Керамика</option>
               <option value="Textile">Текстиль</option>
             </select>
           </div>
@@ -50,11 +51,12 @@
             <p id="years-error" class="field-error" aria-live="polite"></p>
           </div>
           <div class="field">
-            <label for="sort">Сортировка</label>
+            <label for="sort">Сортировка страницы</label>
             <select id="sort">
               <option value="relevance">По релевантности</option>
               <option value="newest">Сначала новые</option>
               <option value="oldest">Сначала старые</option>
+              <option value="title">По названию</option>
             </select>
           </div>
           <div class="field field-check">
@@ -126,7 +128,7 @@
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
     <footer class="footer container">
-      Данные и изображения: <a href="https://api.artic.edu/docs" target="_blank" rel="noopener noreferrer">Art Institute of Chicago API</a>.
+      Данные и изображения: <a href="https://openaccess-api.clevelandart.org" target="_blank" rel="noopener noreferrer">Cleveland Museum of Art Open Access API</a>.
       Учебный проект.
     </footer>
 

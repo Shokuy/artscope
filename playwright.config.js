@@ -1,7 +1,7 @@
 import { defineConfig } from '@playwright/test';
 
 // End-to-end tests: a real browser opens the app and presses it like a user.
-// By default they use the real Art Institute of Chicago API (internet needed).
+// By default they use the real Cleveland Museum of Art API (internet needed).
 // MOCK_API=1 answers API requests from tests/e2e/mock.js instead (offline work).
 export default defineConfig({
   testDir: './tests/e2e',

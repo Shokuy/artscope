@@ -4,7 +4,8 @@ import { test, expect } from '@playwright/test';
 import { mockApi } from './mock.js';
 
 const SHOTS = 'docs/screenshots';
-const isSearch = (request) => request.url().includes('/artworks/search');
+const API = 'https://openaccess-api.clevelandart.org/**';
+const isSearch = (request) => request.url().includes('/api/artworks/?');
 
 test.beforeEach(async ({ page }) => {
   if (process.env.MOCK_API === '1') await mockApi(page);
@@ -27,8 +28,13 @@ test('T1. Штатная работа: поиск, карточка, добав�
   await page.screenshot({ path: `${SHOTS}/02_search_monet.png` });
 
   await page.selectOption('#type', 'Painting');
+  await expect(page.locator('#results .card').first()).toBeVisible();
+  // Sorting re-orders the loaded page and sends no request.
+  const sortRequests = [];
+  page.on('request', (request) => { if (isSearch(request)) sortRequests.push(request.url()); });
   await page.selectOption('#sort', 'oldest');
   await expect(page.locator('#results .card').first()).toBeVisible();
+  expect(sortRequests).toHaveLength(0);
   await page.screenshot({ path: `${SHOTS}/03_filters.png` });
 
   await page.locator('#results .card-open').first().click();
@@ -112,17 +118,17 @@ test('T3. Данные сохраняются после обновления с
 });
 
 test('T4. Ошибка API: сообщение и кнопка «Повторить»', async ({ page }) => {
-  await page.route('https://api.artic.edu/**', (route) => route.abort('internetdisconnected'));
+  await page.route(API, (route) => route.abort('internetdisconnected'));
   await page.goto('/');
   await expect(page.locator('.status-error')).toContainText('Нет соединения');
   await page.screenshot({ path: `${SHOTS}/08_api_network_error.png` });
 
-  await page.unroute('https://api.artic.edu/**');
-  await page.route('https://api.artic.edu/**', (route) => route.fulfill({ status: 500, body: 'Server error' }));
+  await page.unroute(API);
+  await page.route(API, (route) => route.fulfill({ status: 500, body: 'Server error' }));
   await page.click('.status-error button');
   await expect(page.locator('.status-error')).toContainText('ошибкой 500');
 
-  await page.unroute('https://api.artic.edu/**');
+  await page.unroute(API);
   if (process.env.MOCK_API === '1') await mockApi(page);
   await page.click('.status-error button');
   await expect(page.locator('#results .card').first()).toBeVisible();

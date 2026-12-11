@@ -2,17 +2,15 @@
 // They never change the array they get, they return a new one,
 // so main.js always saves and redraws exactly what it got back.
 
-import { imageUrl } from './api.js';
-
-/** What we keep about an artwork. The picture address is stored too,
- *  so the collection shows without any request to the API. */
-export function createItem(artwork, iiifUrl) {
+/** What we keep about an artwork (already normalized by api.js). The picture
+ *  address is stored too, so the collection shows without any request to the API. */
+export function createItem(artwork) {
   return {
     id: artwork.id,
-    title: artwork.title || 'Без названия',
-    artist: artwork.artist_title || 'Автор неизвестен',
-    date: artwork.date_display || '',
-    image: imageUrl(iiifUrl, artwork.image_id, 400),
+    title: artwork.title,
+    artist: artwork.artist,
+    date: artwork.date,
+    image: artwork.image,
     note: '',
     rating: 0,
     addedAt: Date.now(),
