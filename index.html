@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="ru" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="ArtScope: поиск произведений искусства и личная коллекция" />
+    <!-- Only our own scripts, styles and the museum's API and pictures are allowed. -->
+    <meta http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' data: https://www.artic.edu https://lakeimagesweb.artic.edu; connect-src 'self' https://api.artic.edu ws:; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <title>ArtScope — галерея и коллекция</title>
+  </head>
+  <body>
+    <header class="header">
+      <a class="logo" href="#/search">Art<span>Scope</span></a>
+      <nav class="nav" aria-label="Разделы">
+        <a href="#/search" data-route="search">Поиск</a>
+        <a href="#/collection" data-route="collection">Моя коллекция <span id="collection-count" class="badge">0</span></a>
+      </nav>
+      <button id="theme-toggle" class="btn btn-ghost" type="button">Тёмная тема</button>
+    </header>
+
+    <main class="container">
+      <section id="view-search" aria-labelledby="search-heading">
+        <h1 id="search-heading">Поиск по коллекции Art Institute of Chicago</h1>
+        <form id="search-form" class="filters" novalidate>
+          <div class="field field-wide">
+            <label for="query">Название, автор или тема</label>
+            <input id="query" type="search" placeholder="Например: Monet, cats, Japan" autocomplete="off" />
+            <p id="query-error" class="field-error" aria-live="polite"></p>
+          </div>
+          <div class="field">
+            <label for="type">Тип работы</label>
+            <select id="type">
+              <option value="">Все типы</option>
+              <option value="Painting">Живопись</option>
+              <option value="Print">Гравюра</option>
+              <option value="Drawing and Watercolor">Рисунок и акварель</option>
+              <option value="Photograph">Фотография</option>
+              <option value="Sculpture">Скульптура</option>
+              <option value="Textile">Текстиль</option>
+            </select>
+          </div>
+          <div class="field field-years">
+            <span class="label">Годы создания</span>
+            <div class="years">
+              <input id="year-from" type="text" inputmode="numeric" placeholder="с" aria-label="Год с" />
+              <input id="year-to" type="text" inputmode="numeric" placeholder="по" aria-label="Год по" />
+            </div>
+            <p id="years-error" class="field-error" aria-live="polite"></p>
+          </div>
+          <div class="field">
+            <label for="sort">Сортировка</label>
+            <select id="sort">
+              <option value="relevance">По релевантности</option>
+              <option value="newest">Сначала новые</option>
+              <option value="oldest">Сначала старые</option>
+            </select>
+          </div>
+          <div class="field field-check">
+            <label><input id="public-domain" type="checkbox" /> Только общественное достояние</label>
+            <button id="reset" class="btn btn-ghost" type="button">Сбросить</button>
+          </div>
+        </form>
+
+        <p id="results-info" class="info" aria-live="polite"></p>
+        <div id="results" class="grid"></div>
+        <nav id="pagination" class="pagination" aria-label="Страницы"></nav>
+      </section>
+
+      <section id="view-collection" aria-labelledby="collection-heading" hidden>
+        <h1 id="collection-heading">Моя коллекция</h1>
+        <div class="filters filters-row">
+          <div class="field field-wide">
+            <label for="collection-search">Поиск в коллекции</label>
+            <input id="collection-search" type="search" placeholder="Название, автор или текст заметки" autocomplete="off" />
+          </div>
+          <div class="field">
+            <label for="collection-sort">Порядок</label>
+            <select id="collection-sort">
+              <option value="added">Недавно добавленные</option>
+              <option value="rating">По оценке</option>
+              <option value="title">По названию</option>
+            </select>
+          </div>
+        </div>
+        <p id="collection-info" class="info" aria-live="polite"></p>
+        <div id="collection-list" class="grid"></div>
+      </section>
+    </main>
+
+    <dialog id="details-dialog" class="dialog dialog-wide" aria-labelledby="details-title">
+      <button id="details-close" class="dialog-close" type="button" aria-label="Закрыть">×</button>
+      <div id="details-body" class="details"></div>
+    </dialog>
+
+    <dialog id="note-dialog" class="dialog" aria-labelledby="note-heading">
+      <form id="note-form" novalidate>
+        <h2 id="note-heading">Оценка и заметка</h2>
+        <p id="note-title" class="muted"></p>
+        <div class="field">
+          <label for="rating">Оценка</label>
+          <select id="rating">
+            <option value="">Выберите оценку</option>
+            <option value="5">5 — шедевр</option>
+            <option value="4">4 — очень нравится</option>
+            <option value="3">3 — интересно</option>
+            <option value="2">2 — так себе</option>
+            <option value="1">1 — не моё</option>
+          </select>
+          <p id="rating-error" class="field-error" aria-live="polite"></p>
+        </div>
+        <div class="field">
+          <label for="note">Заметка (необязательно)</label>
+          <textarea id="note" rows="4" placeholder="Чем запомнилась работа"></textarea>
+          <p class="hint"><span id="note-counter">0 / 300</span></p>
+          <p id="note-error" class="field-error" aria-live="polite"></p>
+        </div>
+        <div class="dialog-actions">
+          <button id="note-cancel" class="btn btn-ghost" type="button">Отмена</button>
+          <button class="btn btn-primary" type="submit">Сохранить</button>
+        </div>
+      </form>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <footer class="footer container">
+      Данные и изображения: <a href="https://api.artic.edu/docs" target="_blank" rel="noopener noreferrer">Art Institute of Chicago API</a>.
+      Учебный проект.
+    </footer>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,19 @@
+{
+  "name": "artscope",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ArtScope: поиск произведений искусства в открытом API Art Institute of Chicago и личная коллекция",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "vite": "^8.0.0",
+    "vitest": "^5.1.0"
+  }
+}
